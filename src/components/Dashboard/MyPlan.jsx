@@ -10,6 +10,7 @@ import StreakCard from './StreakCard';
 import PRCard from './PRCard';
 import WorkoutHistoryCard from './WorkoutHistoryCard';
 import TrainingLoadCard from './TrainingLoadCard';
+import MuscleVolumeCard from './MuscleVolumeCard';
 import DeloadCard from './DeloadCard';
 import WorkoutSession from './WorkoutSession';
 import AdherenceCard from './AdherenceCard';
@@ -908,6 +909,7 @@ Return ONLY valid JSON in this shape:
       <PRCard setLog={setLog} exercises={weekExercises} />
       <WorkoutHistoryCard setLog={setLog} />
       <TrainingLoadCard setLog={setLog} sleepHours={sleepData} />
+      <MuscleVolumeCard setLog={setLog} />
       <DeloadCard
         setLog={setLog}
         schedule={schedule}
