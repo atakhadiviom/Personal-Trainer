@@ -9,6 +9,7 @@ NovaFit AI is a personalized fitness web app that generates 12-week workout and 
 - **Onboarding wizard** — Three steps: body stats & goals, health/injuries, gym & schedule
 - **My Plan dashboard** — Weekly workout view, exercise completion tracking, weekly check-ins, and AI plan adjustments
 - **Calorie tracker** — Chat-style meal logging; DeepSeek estimates calories and macros from natural language
+- **Strength standards** — Estimated 1RM vs bodyweight for squat, bench, deadlift and overhead press, with the next milestone
 - **Google Fit integration** — Steps, calories burned, heart rate, and sleep synced into the Health tab
 - **Firebase auth** — Email/password and Google sign-in
 - **PWA** — Installable on mobile with offline-friendly caching via Workbox
