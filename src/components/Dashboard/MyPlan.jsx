@@ -13,6 +13,7 @@ import TrainingLoadCard from './TrainingLoadCard';
 import MuscleVolumeCard from './MuscleVolumeCard';
 import SessionBudgetCard from './SessionBudgetCard';
 import StrengthStandardsCard from './StrengthStandardsCard';
+import MilestoneLogCard from './MilestoneLogCard';
 import DeloadCard from './DeloadCard';
 import WorkoutSession from './WorkoutSession';
 import AdherenceCard from './AdherenceCard';
@@ -918,6 +919,7 @@ Return ONLY valid JSON in this shape:
         bodyWeightKg={formData?.weight}
         gender={formData?.gender}
       />
+      <MilestoneLogCard setLog={setLog} />
       <DeloadCard
         setLog={setLog}
         schedule={schedule}
