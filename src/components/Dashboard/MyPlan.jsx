@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Icon from '../Layout/Icon';
 import { createPortal } from 'react-dom';
 import { auth, db } from '../../firebase';
@@ -17,6 +17,7 @@ import MilestoneLogCard from './MilestoneLogCard';
 import DeloadCard from './DeloadCard';
 import WorkoutSession from './WorkoutSession';
 import AdherenceCard from './AdherenceCard';
+import ReadinessCard from './ReadinessCard';
 import { generateCoachScript } from '../../utils/coachVoice';
 import { loadActivityLog, saveActivityLog, recordWorkout, mergeActivityLogs, toDateKey } from '../../utils/streaks';
 import {
@@ -36,6 +37,12 @@ import * as googleFit from '../../utils/googleFitService';
 import { getSafeYoutubeUrl } from '../../utils/url';
 import { loadActiveSession, sessionProgress } from '../../utils/workoutSession';
 import { getLoadStep } from '../../utils/loadSteps';
+import { getAcuteChronicLoad } from '../../utils/trainingLoad';
+import {
+  getRestingHrBaseline,
+  loadRestingHr,
+  recordRestingHr
+} from '../../utils/readiness';
 import {
   buildDeloadSchedule,
   loadDeloadState,
@@ -65,8 +72,8 @@ const MyPlan = ({ formData, aiPlan }) => {
   const [coachDebriefData, setCoachDebriefData] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [sleepData, setSleepData] = useState(null);
-  const [readinessColor, setReadinessColor] = useState('gray');
-  const [readinessLabel, setReadinessLabel] = useState('Checking Readiness...');
+  const [restingHr, setRestingHr] = useState(null);
+  const [hrBaseline, setHrBaseline] = useState(null);
   const [fitSteps, setFitSteps] = useState(null);
   const [fitCalsBurned, setFitCalsBurned] = useState(null);
   const [stepAvg7Day, setStepAvg7Day] = useState(null);
@@ -94,6 +101,9 @@ const MyPlan = ({ formData, aiPlan }) => {
   const targetCals = Math.round(formData?.goal === 'fatloss' ? weightKg * 22 : weightKg * 30);
   const proteinTarget = Math.round(weightKg * 2);
 
+  // Readiness needs today's acute:chronic ratio; recompute only when a set is logged.
+  const loadSummary = useMemo(() => getAcuteChronicLoad(setLog), [setLog]);
+
   const displayError = (msg) => {
     setError(msg);
     if (errorTimeoutRef.current) clearTimeout(errorTimeoutRef.current);
@@ -111,32 +121,20 @@ const MyPlan = ({ formData, aiPlan }) => {
     const fetchHealthData = async () => {
       if (!googleFit.getToken()) return;
       try {
-        // Sleep + readiness
+        // Sleep + resting heart rate. The readiness card grades them; this effect only
+        // collects today's numbers and keeps a dated resting-HR baseline on the device.
         const hrs = await googleFit.getSleep();
-        if (hrs) {
-          setSleepData(hrs);
-          const numHrs = parseFloat(hrs);
-          const rhr = await googleFit.getRestingHeartRate();
-          // Only set baseline once — never overwrite so comparison stays meaningful (L4 fix)
-          const existingBaseline = localStorage.getItem('gfit_hr_baseline');
-          if (rhr) {
-            if (!existingBaseline) localStorage.setItem('gfit_hr_baseline', String(rhr));
-          }
-          const baseline = parseInt(existingBaseline || rhr || '0');
-          const hrElevated = rhr && baseline && rhr > baseline * 1.10;
-          if (hrElevated && numHrs < 6) {
-            setReadinessColor('var(--terracotta)');
-            setReadinessLabel('High HR + Low Sleep — Rest Day Recommended');
-          } else if (numHrs >= 7) {
-            setReadinessColor('var(--accent-green)');
-            setReadinessLabel('Optimal Readiness');
-          } else if (numHrs >= 5.5) {
-            setReadinessColor('var(--accent-orange)');
-            setReadinessLabel('Moderate Readiness');
-          } else {
-            setReadinessColor('var(--terracotta)');
-            setReadinessLabel('Low Readiness — Consider Active Recovery');
-          }
+        if (hrs) setSleepData(hrs);
+        const rhr = await googleFit.getRestingHeartRate();
+        if (rhr) {
+          const readings = recordRestingHr(rhr);
+          const baseline = getRestingHrBaseline(readings);
+          setRestingHr(Number(rhr));
+          setHrBaseline(baseline.ready ? baseline.baseline : null);
+        } else {
+          const stored = loadRestingHr();
+          const baseline = getRestingHrBaseline(stored);
+          setHrBaseline(baseline.ready ? baseline.baseline : null);
         }
         // Steps + calories for progress pills
         const [steps, cals, avg] = await Promise.all([
@@ -890,16 +888,14 @@ Return ONLY valid JSON in this shape:
         </button>
       )}
 
-      {/* Daily Readiness Badge */}
-      {sleepData !== null && (
-        <div style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', borderRadius: 'var(--r-md)', background: 'rgba(255,255,255,0.05)', border: `1px solid ${readinessColor}` }}>
-          <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: readinessColor, boxShadow: `0 0 8px ${readinessColor}` }} />
-          <div>
-            <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: readinessColor }}>{readinessLabel}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>{sleepData} hrs sleep last night</div>
-          </div>
-        </div>
-      )}
+      {/* Daily readiness — sleep, resting HR and load graded into one decision */}
+      <ReadinessCard
+        sleepHours={sleepData}
+        restingHr={restingHr}
+        restingHrBaseline={hrBaseline}
+        loadRatio={loadSummary.ratio}
+        consecutiveDays={loadSummary.consecutiveDays}
+      />
 
       <AdherenceCard
         activityLog={activityLog}
