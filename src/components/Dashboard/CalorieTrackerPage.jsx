@@ -4,6 +4,10 @@ import { auth, db } from '../../firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { getAIModel } from '../../utils/aiModel';
 import * as googleFit from '../../utils/googleFitService';
+import MacroTargetsCard from './MacroTargetsCard';
+import ProModal from './ProModal';
+import { getDailyTargets, onMacroTargetsChange, recommendTargets } from '../../utils/macros';
+import { isProSubscriber, onSubscriptionChange } from '../../utils/subscription';
 
 const QUICK_MEALS = Object.freeze([
   '🍳 2 eggs and toast',
@@ -25,12 +29,39 @@ const CalorieTrackerPage = ({ formData }) => {
   const [fitSteps, setFitSteps] = useState(null);
   const [fitCalsBurned, setFitCalsBurned] = useState(null);
   const [plateauAlert, setPlateauAlert] = useState(false);
+  const [isPro, setIsPro] = useState(() => isProSubscriber());
+  const [showProModal, setShowProModal] = useState(false);
+  const [dailyTargets, setDailyTargets] = useState(() => getDailyTargets({
+    weightKg: weight,
+    goal: formData.goal,
+    isPro: isProSubscriber()
+  }));
 
-  const targetCals = isFatLoss ? weight * 22 : weight * 30;
-  const finalTargetCals = dynamicTarget || targetCals;
-  const targetPro = Math.round(weight * 2);
-  const targetCarbs = Math.round((finalTargetCals * 0.4) / 4);
-  const targetFat = Math.round((finalTargetCals * 0.25) / 9);
+  // Custom grams (Pro) win over the Google Fit TDEE estimate, otherwise the suggestion
+  // is rebuilt at the estimated calorie level so the four numbers still add up.
+  const resolvedTargets = useMemo(() => {
+    if (dailyTargets.source === 'custom' || !dynamicTarget) return dailyTargets;
+    return recommendTargets({ weightKg: weight, goal: formData.goal, calories: dynamicTarget });
+  }, [dailyTargets, dynamicTarget, weight, formData.goal]);
+
+  const finalTargetCals = resolvedTargets.calories;
+  const targetPro = resolvedTargets.protein;
+  const targetCarbs = resolvedTargets.carbs;
+  const targetFat = resolvedTargets.fat;
+
+  useEffect(() => {
+    const refresh = () => {
+      const pro = isProSubscriber();
+      setIsPro(pro);
+      setDailyTargets(getDailyTargets({ weightKg: weight, goal: formData.goal, isPro: pro }));
+    };
+    const offSubscription = onSubscriptionChange(refresh);
+    const offTargets = onMacroTargetsChange(refresh);
+    return () => {
+      offSubscription?.();
+      offTargets?.();
+    };
+  }, [weight, formData.goal]);
 
   // Memoize today's date so it doesn't change reference on every render (fixes midnight re-run bug)
   const today = useMemo(() => new Date().toISOString().split('T')[0], []);
@@ -277,6 +308,19 @@ Be accurate. Use standard serving sizes if the user doesn't specify amounts. All
           <MacroRing label="Carbs" current={totalCarbs} target={targetCarbs} color="var(--accent-cyan)" unit="g" />
           <MacroRing label="Fat" current={totalFat} target={targetFat} color="var(--accent-purple)" unit="g" />
         </div>
+        <MacroTargetsCard
+          targets={resolvedTargets}
+          totals={{ cals: totalCals, protein: totalPro, carbs: totalCarbs, fat: totalFat }}
+          isPro={isPro}
+          weightKg={weight}
+          goal={formData.goal}
+          onUpgrade={() => setShowProModal(true)}
+          onChange={() => setDailyTargets(getDailyTargets({
+            weightKg: weight,
+            goal: formData.goal,
+            isPro: isProSubscriber()
+          }))}
+        />
         {/* Feature 1: Step calorie sync */}
         {fitSteps != null && fitSteps > 0 && (
           <div style={{ padding: '8px 16px', borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -424,6 +468,12 @@ Be accurate. Use standard serving sizes if the user doesn't specify amounts. All
           {loading ? '...' : <><Icon name="send" /> Send</>}
         </button>
       </form>
+
+      <ProModal
+        isOpen={showProModal}
+        onClose={() => setShowProModal(false)}
+        onSuccess={() => setShowProModal(false)}
+      />
     </div>
   );
 };

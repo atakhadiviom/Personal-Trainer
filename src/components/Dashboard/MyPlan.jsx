@@ -35,6 +35,8 @@ import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { getAIModel } from '../../utils/aiModel';
 import * as googleFit from '../../utils/googleFitService';
 import { getSafeYoutubeUrl } from '../../utils/url';
+import { getDailyTargets } from '../../utils/macros';
+import { isProSubscriber } from '../../utils/subscription';
 import { loadActiveSession, sessionProgress } from '../../utils/workoutSession';
 import { getLoadStep } from '../../utils/loadSteps';
 import { getAcuteChronicLoad } from '../../utils/trainingLoad';
@@ -96,10 +98,15 @@ const MyPlan = ({ formData, aiPlan }) => {
   const errorTimeoutRef = useRef(null);
   const isDirtyRef = useRef(false);
 
-  // Adherence scorecard targets mirror the Calorie tab so both agree on the daily budget.
+  // Adherence scorecard targets read the same custom/suggested macros as the Calorie
+  // tab, so the two screens can never quote different daily budgets.
   const weightKg = parseInt(formData?.weight, 10) || 75;
-  const targetCals = Math.round(formData?.goal === 'fatloss' ? weightKg * 22 : weightKg * 30);
-  const proteinTarget = Math.round(weightKg * 2);
+  const dailyTargets = useMemo(
+    () => getDailyTargets({ weightKg, goal: formData?.goal, isPro: isProSubscriber() }),
+    [weightKg, formData?.goal]
+  );
+  const targetCals = dailyTargets.calories;
+  const proteinTarget = dailyTargets.protein;
 
   // Readiness needs today's acute:chronic ratio; recompute only when a set is logged.
   const loadSummary = useMemo(() => getAcuteChronicLoad(setLog), [setLog]);
