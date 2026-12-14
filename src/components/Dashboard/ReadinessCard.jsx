@@ -7,6 +7,7 @@ import {
   saveReadinessScore,
   summarizeReadinessHistory
 } from '../../utils/readiness';
+import { toDateKey } from '../../utils/streaks';
 
 const TREND_LABEL = {
   up: 'Trending up',
@@ -78,14 +79,21 @@ const ReadinessCard = ({
 
   const [history, setHistory] = useState(() => loadReadinessHistory());
 
+  const todayKey = toDateKey(today);
+
   // Saving writes to the device; the subscription below is what re-reads it, so the
   // effect itself only talks to the outside world.
   useEffect(() => onReadinessChange(() => setHistory(loadReadinessHistory())), []);
 
+  // File the score against the day the card is showing, not the wall clock, so an app
+  // left open across midnight does not overwrite yesterday. Keying the dependency on
+  // the date string keeps a fresh Date object from re-running the effect forever.
   useEffect(() => {
     if (!Number.isFinite(score)) return;
-    saveReadinessScore(score, bandId, presentKey ? presentKey.split('+') : []);
-  }, [score, bandId, presentKey]);
+    saveReadinessScore(score, bandId, presentKey ? presentKey.split('+') : [], {
+      today: new Date(`${todayKey}T12:00:00`)
+    });
+  }, [score, bandId, presentKey, todayKey]);
 
   // Recompute the strip from the latest saved score so today's dot is never stale.
   const trend = summarizeReadinessHistory(history, { today });
