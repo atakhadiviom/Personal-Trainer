@@ -5,8 +5,11 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { getAIModel } from '../../utils/aiModel';
 import * as googleFit from '../../utils/googleFitService';
 import MacroTargetsCard from './MacroTargetsCard';
+import NutritionReviewCard from './NutritionReviewCard';
 import ProModal from './ProModal';
 import { getDailyTargets, onMacroTargetsChange, recommendTargets } from '../../utils/macros';
+import { loadNutritionWeek } from '../../utils/nutritionWeek';
+import { overlayToday } from '../../utils/nutritionReview';
 import { isProSubscriber, onSubscriptionChange } from '../../utils/subscription';
 
 const QUICK_MEALS = Object.freeze([
@@ -65,6 +68,8 @@ const CalorieTrackerPage = ({ formData }) => {
 
   // Memoize today's date so it doesn't change reference on every render (fixes midnight re-run bug)
   const today = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayDate = useMemo(() => new Date(`${today}T12:00:00`), [today]);
+  const [weekDays, setWeekDays] = useState([]);
   const [messages, setMessages] = useState([INITIAL_MESSAGE]);
   const [entries, setEntries] = useState([]);
   const [input, setInput] = useState('');
@@ -131,6 +136,29 @@ const CalorieTrackerPage = ({ formData }) => {
     };
     load();
   }, [today]);
+
+  // Pull the last seven daily logs once so the weekly review has history to show.
+  useEffect(() => {
+    let cancelled = false;
+    const loadWeek = async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+      try {
+        const loaded = await loadNutritionWeek({ db, user, today: todayDate });
+        if (!cancelled) setWeekDays(loaded);
+      } catch (e) {
+        console.warn("Could not load nutrition week:", e);
+      }
+    };
+    loadWeek();
+    return () => { cancelled = true; };
+  }, [todayDate]);
+
+  // Today's live entries win over the loaded copy, so a just-logged meal shows at once.
+  const reviewDays = useMemo(
+    () => overlayToday(weekDays, today, entries),
+    [weekDays, today, entries]
+  );
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -333,6 +361,11 @@ Be accurate. Use standard serving sizes if the user doesn't specify amounts. All
           <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}><Icon name="droplet" /> Hydration goal</span>
           <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--accent-blue)' }}>{(fitCalsBurned || 0) > 500 ? '3.0' : '2.5'}L today{(fitCalsBurned || 0) > 500 ? ' (+0.5L for activity)' : ''}</span>
         </div>
+        <NutritionReviewCard
+          days={reviewDays}
+          targets={resolvedTargets}
+          today={todayDate}
+        />
         {/* Feature 11: Plateau alert */}
         {plateauAlert && (
           <div style={{ padding: '10px 16px', borderTop: '1px solid rgba(249,115,22,0.3)', background: 'rgba(249,115,22,0.06)', borderRadius: '0 0 var(--r-md) var(--r-md)' }}>

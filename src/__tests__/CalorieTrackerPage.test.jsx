@@ -68,4 +68,17 @@ describe('CalorieTrackerPage - Activity Fetch Error', () => {
 
     warnSpy.mockRestore();
   });
+
+  it('renders the weekly nutrition review row and loads the past seven days', async () => {
+    const formData = { weight: '80', goal: 'fatloss' };
+    render(<CalorieTrackerPage formData={formData} />);
+
+    expect(screen.getByTestId('nutrition-review-card')).toBeInTheDocument();
+    expect(screen.getByTestId('nr-summary')).toHaveTextContent('No days logged yet');
+
+    // Today's log load + the seven-day review load all resolve without a crash.
+    await waitFor(() => {
+      expect(screen.getByTestId('nr-open')).toBeInTheDocument();
+    });
+  });
 });
