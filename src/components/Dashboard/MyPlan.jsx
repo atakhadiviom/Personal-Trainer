@@ -12,6 +12,7 @@ import WorkoutHistoryCard from './WorkoutHistoryCard';
 import TrainingLoadCard from './TrainingLoadCard';
 import MuscleVolumeCard from './MuscleVolumeCard';
 import SessionBudgetCard from './SessionBudgetCard';
+import CalendarExportCard from './CalendarExportCard';
 import StrengthStandardsCard from './StrengthStandardsCard';
 import MilestoneLogCard from './MilestoneLogCard';
 import DeloadCard from './DeloadCard';
@@ -917,6 +918,11 @@ Return ONLY valid JSON in this shape:
       <TrainingLoadCard setLog={setLog} sleepHours={sleepData} />
       <MuscleVolumeCard setLog={setLog} />
       <SessionBudgetCard schedule={schedule || []} sessionLength={formData?.sessionLength} />
+      <CalendarExportCard
+        schedule={schedule || []}
+        week={selectedWeek}
+        sessionLength={formData?.sessionLength}
+      />
       <StrengthStandardsCard
         setLog={setLog}
         bodyWeightKg={formData?.weight}
