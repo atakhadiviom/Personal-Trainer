@@ -11,6 +11,7 @@ NovaFit AI is a personalized fitness web app that generates 12-week workout and 
 - **Calorie tracker** — Chat-style meal logging; DeepSeek estimates calories and macros from natural language
 - **Weekly nutrition review** — Last seven days of calorie logs with daily bars against target, logged-day averages, calorie and protein hit counts, and one concrete focus
 - **Training calendar export** — Maps each training day to a weekday, start time and duration, then downloads a weekly repeating `.ics` file with a 30-minute reminder through the end of the 12-week plan
+- **Injury-safe exercise check** — Scans each week's lifts against flagged lower-back, knee, shoulder, wrist and neck problem areas, explains risky picks with one cue, and swaps them for a safer same-intent exercise in one tap
 - **Strength standards** — Estimated 1RM vs bodyweight for squat, bench, deadlift and overhead press, with the next milestone
 - **Google Fit integration** — Steps, calories burned, heart rate, and sleep synced into the Health tab
 - **Firebase auth** — Email/password and Google sign-in

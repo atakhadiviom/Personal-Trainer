@@ -13,6 +13,8 @@ import TrainingLoadCard from './TrainingLoadCard';
 import MuscleVolumeCard from './MuscleVolumeCard';
 import SessionBudgetCard from './SessionBudgetCard';
 import CalendarExportCard from './CalendarExportCard';
+import InjuryGuardCard from './InjuryGuardCard';
+import { applyInjurySwap, normalizeAreas } from '../../utils/injuryGuard';
 import StrengthStandardsCard from './StrengthStandardsCard';
 import MilestoneLogCard from './MilestoneLogCard';
 import DeloadCard from './DeloadCard';
@@ -108,6 +110,10 @@ const MyPlan = ({ formData, aiPlan }) => {
   );
   const targetCals = dailyTargets.calories;
   const proteinTarget = dailyTargets.protein;
+  const injuryAreas = useMemo(
+    () => normalizeAreas(formData?.injuryAreas),
+    [formData?.injuryAreas]
+  );
 
   // Readiness needs today's acute:chronic ratio; recompute only when a set is logged.
   const loadSummary = useMemo(() => getAcuteChronicLoad(setLog), [setLog]);
@@ -444,6 +450,21 @@ Return ONLY this JSON (no markdown):
       setWeeklyPlans(updatedWeekly);
       if (user) await updateDoc(doc(db, 'users', user.uid), { weeklyPlans: updatedWeekly });
     }
+  };
+
+  const handleInjurySwap = async ({ dayIndex, exerciseIndex, swap }) => {
+    const week = selectedWeek;
+    const currentSchedule = getScheduleForWeek(week);
+    const oldName = currentSchedule?.[dayIndex]?.exercises?.[exerciseIndex]?.name;
+    if (!oldName || !swap?.name) {
+      throw new Error('Exercise is no longer in this week.');
+    }
+    const nextSchedule = applyInjurySwap(currentSchedule, dayIndex, exerciseIndex, swap);
+    await persistWeekSchedule(week, nextSchedule);
+    setToast({
+      message: `${oldName} swapped for ${swap.name}.`,
+      type: 'success'
+    });
   };
 
   const handleApplyDeload = async ({ ratio } = {}) => {
@@ -923,6 +944,14 @@ Return ONLY valid JSON in this shape:
         week={selectedWeek}
         sessionLength={formData?.sessionLength}
       />
+      {injuryAreas.length > 0 && (
+        <InjuryGuardCard
+          schedule={schedule || []}
+          areas={injuryAreas}
+          week={selectedWeek}
+          onSwap={handleInjurySwap}
+        />
+      )}
       <StrengthStandardsCard
         setLog={setLog}
         bodyWeightKg={formData?.weight}
