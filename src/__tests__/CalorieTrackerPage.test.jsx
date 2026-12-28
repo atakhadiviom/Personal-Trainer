@@ -63,8 +63,9 @@ describe('CalorieTrackerPage - Activity Fetch Error', () => {
     // "Steps bonus" is the text used for step calories feature
     expect(screen.queryByText(/Steps bonus/i)).not.toBeInTheDocument();
 
-    // Verify fallback hydration goal: 2.5L is default when fitCalsBurned <= 500 or null
-    expect(screen.getByText(/2.5L today/)).toBeInTheDocument();
+    // Verify fallback hydration goal: 2.5 L is default when fitCalsBurned <= 500 or null
+    expect(screen.getByTestId('hyd-total')).toHaveTextContent('of 2.5 L');
+    expect(screen.getByTestId('hyd-status')).toHaveTextContent('2.5 L target today');
 
     warnSpy.mockRestore();
   });

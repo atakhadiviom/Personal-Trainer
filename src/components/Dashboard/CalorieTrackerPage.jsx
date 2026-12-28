@@ -6,6 +6,7 @@ import { getAIModel } from '../../utils/aiModel';
 import * as googleFit from '../../utils/googleFitService';
 import MacroTargetsCard from './MacroTargetsCard';
 import NutritionReviewCard from './NutritionReviewCard';
+import HydrationCard from './HydrationCard';
 import ProModal from './ProModal';
 import { getDailyTargets, onMacroTargetsChange, recommendTargets } from '../../utils/macros';
 import { loadNutritionWeek } from '../../utils/nutritionWeek';
@@ -356,11 +357,12 @@ Be accurate. Use standard serving sizes if the user doesn't specify amounts. All
             <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--accent)' }}>+{Math.round(fitSteps * 0.04)} kcal from {fitSteps.toLocaleString()} steps</span>
           </div>
         )}
-        {/* Feature 4: Smart hydration target */}
-        <div style={{ padding: '8px 16px', borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}><Icon name="droplet" /> Hydration goal</span>
-          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--accent-blue)' }}>{(fitCalsBurned || 0) > 500 ? '3.0' : '2.5'}L today{(fitCalsBurned || 0) > 500 ? ' (+0.5L for activity)' : ''}</span>
-        </div>
+        {/* Feature 4: Smart hydration target — now a real on-device water log */}
+        <HydrationCard
+          weightKg={weight}
+          activeCalories={fitCalsBurned || 0}
+          today={todayDate}
+        />
         <NutritionReviewCard
           days={reviewDays}
           targets={resolvedTargets}
